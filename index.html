@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Spielhalle zum Durchlaufen</title>
+<meta name="claude:search" content="Begehbare 3D-Spielhalle im Browser mit zehn spielbaren Retro-Automaten. Man läuft in Ich-Perspektive über Teppich zwischen beleuchteten Automaten herum, stellt sich an einen und spielt: Mampfer (wie Pac-Man), Alien-Angriff (Space Invaders), Asteroiden, Mauerbrecher (Breakout), Blockfall (Tetris), Schlange (Snake), Ping 72 (Pong), Froschsprung (Frogger), Fassalarm (Donkey Kong), Turbopiste (OutRun). Mit Bestenliste und Musikbox. Arcade, Spielesammlung.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Pacifico&family=Press+Start+2P&family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body class="warten">
+<canvas id="bild" aria-label="Spielhalle in 3D"></canvas>
+<div id="flach" hidden></div>
+<div id="kreuz" aria-hidden="true"></div>
+
+<header id="oben">
+  <button id="bListe" type="button">Automaten</button>
+  <button id="bTon" type="button" aria-pressed="false">Ton aus</button>
+  <button id="bRaus" type="button">Verlassen</button>
+</header>
+
+<section id="start">
+  <div>
+    <h1>Zehn Automaten, freies Spiel</h1>
+    <p class="pc">Laufen mit <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder den Pfeiltasten, umsehen mit der Maus, spielen mit <kbd>E</kbd>.</p>
+    <p class="tipp">Links ziehen zum Laufen, rechts ziehen zum Umsehen, Automaten antippen zum Spielen.</p>
+  </div>
+  <button id="bStart" type="button" disabled>Licht geht an …</button>
+</section>
+
+<button id="hinweis" type="button" hidden></button>
+<div id="meldung" role="status"></div>
+<div id="tasten" hidden></div>
+
+<div id="stock" class="touch" hidden><i></i></div>
+<div id="kreuzpad" class="touch" hidden aria-label="Steuerkreuz"><b data-d="up"></b><b data-d="left"></b><b data-d="right"></b><b data-d="down"></b></div>
+<div id="knoepfe" class="touch" hidden><button id="kB" type="button"></button><button id="kA" type="button"></button></div>
+
+<section id="liste" hidden aria-label="Alle Automaten">
+  <div class="kopf"><h2>Alle Automaten</h2><button id="bZu" type="button">Schließen</button></div>
+  <div id="karten"></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/spiele1.js"></script>
+<script src="js/spiele2.js"></script>
+<script src="js/halle.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
