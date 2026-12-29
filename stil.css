@@ -14,6 +14,9 @@ kbd{display:inline-block;font:700 14px/1 Rubik,sans-serif;background:var(--creme
 #oben button:hover{background:#43202f}
 #bRaus{display:none;background:var(--orange)!important;color:#24101a}
 .spielt #bRaus{display:block}.spielt #bListe{display:none}
+#bTickets{display:flex;align-items:center;gap:8px;font-weight:700}
+#bPause{display:none}.finger.spielt #bPause{display:block}.finger.spielt #bTickets{display:none}
+#heute:empty{display:none}#heute{font-weight:700}
 .warten #oben{display:none}
 
 #start{position:fixed;inset:auto 0 0;z-index:4;background:var(--orange);color:var(--dunkel);display:flex;align-items:center;justify-content:space-between;gap:20px 40px;padding:24px max(5vw,20px) 26px;border-top:10px solid var(--gelb);box-shadow:0 -10px 0 #d8382c}
@@ -30,6 +33,10 @@ kbd{display:inline-block;font:700 14px/1 Rubik,sans-serif;background:var(--creme
 #hinweis{position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);z-index:2;background:var(--dunkel);font-size:18px;padding:13px 20px;max-width:calc(100vw - 32px);box-shadow:0 0 0 3px var(--gelb)}
 #meldung{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:3;background:var(--creme);color:var(--dunkel);border-radius:8px;padding:10px 16px;font-weight:500;opacity:0;transition:opacity .25s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
 #meldung.an{opacity:1}
+#meldung.gold{background:#ffd23e;box-shadow:0 0 0 4px var(--dunkel)}
+.spielt #meldung{top:auto;bottom:70px;left:16px;transform:none;max-width:230px}
+@media(max-width:820px){.spielt #meldung{top:62px;bottom:auto;left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px)}}
+@media(orientation:landscape){.finger.spielt #meldung{top:12px;bottom:auto;left:16px;transform:none;max-width:200px;font-size:14px}}
 #tasten{position:fixed;left:0;right:0;bottom:0;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;padding:12px 16px;background:rgba(36,16,26,.94);font-size:15px}
 
 .touch{position:fixed;z-index:3;touch-action:none}
@@ -45,6 +52,26 @@ kbd{display:inline-block;font:700 14px/1 Rubik,sans-serif;background:var(--creme
 #knoepfe #kB{width:72px;height:72px;background:#2fc4c9;font-size:14px}
 #knoepfe button:active{box-shadow:inset 0 4px 0 rgba(0,0,0,.25)}
 
+#hebel button{position:fixed;bottom:40px;width:104px;height:104px;border-radius:50%;padding:0;font-weight:700;touch-action:none;background:#e8262a;color:#fff;box-shadow:inset 0 -8px 0 rgba(0,0,0,.22)}
+#hebel button:active{box-shadow:inset 0 4px 0 rgba(0,0,0,.25)}#hL{left:16px}#hR{right:16px}
+#knoepfe.mitte{right:50%;transform:translateX(50%);bottom:26px}
+@media(orientation:landscape){#knoepfe.mitte{right:26px;transform:none;bottom:160px}#knoepfe.mitte button{width:72px;height:72px}}
+
+.fenster{position:fixed;inset:0;z-index:5;overflow-y:auto;padding:22px max(5vw,16px) 40px;background:#0f5f5c}
+.fenster>*{max-width:1240px;margin-left:auto;margin-right:auto}
+.geld{margin-left:auto;font:400 20px/1 Bungee,sans-serif;color:#ffd23e;white-space:nowrap}
+.unter{margin:0 0 18px}
+#waren,#erfolge{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.fenster article,#tagesbox{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:4px 14px;align-items:center;background:#0a3f3e;border-radius:10px;padding:12px 14px}
+.fenster canvas{width:72px;height:72px}#erfolge canvas{width:48px;height:48px}#erfolge article{grid-template-columns:48px minmax(0,1fr) auto}
+.fenster h3{margin:0;font:400 17px/1.15 Bungee,sans-serif;overflow-wrap:anywhere}.fenster article p,#tagesbox p{margin:4px 0 0;font-size:15px;line-height:1.35}
+.fenster article button,#tagesbox button{background:var(--gelb);color:var(--dunkel);font-weight:700;padding:10px 13px}
+.fenster article button[aria-disabled]{background:#2d6664;color:#d5e6df}.fenster article button.an{background:#19b5a5}
+#erfolge article:not(.da) canvas{opacity:.35}#erfolge b{color:#ffd23e;font-weight:700;font-size:15px}#erfolge .da{background:#7d1f33}
+#tagesbox{margin-bottom:26px;box-shadow:inset 0 0 0 3px #ffd23e;padding:16px}#erfolgZahl{font-size:24px;margin-bottom:12px}#tiere{margin-top:18px}
+#karten .heute{outline:3px solid #ffd23e;outline-offset:-3px}
+@media(max-width:480px){.kopf{flex-wrap:wrap;gap:8px 14px}.kopf h2{flex:1;font-size:25px}.kopf .geld{order:3;flex-basis:100%;margin:0}.fenster article,#tagesbox{grid-template-columns:60px minmax(0,1fr)}.fenster canvas{width:60px;height:60px}.fenster article button,#tagesbox button,#erfolge b{grid-column:2;justify-self:start}#oben{gap:6px;right:8px}#oben button{padding:10px 12px}}
+
 #liste{position:fixed;inset:0;z-index:5;background:var(--rot);overflow-y:auto;padding:22px max(5vw,16px) 40px;user-select:none}
 .kopf{display:flex;justify-content:space-between;align-items:center;gap:16px;max-width:1240px;margin:0 auto 20px}
 .kopf h2{font-size:clamp(28px,4vw,40px)}.kopf button{background:var(--dunkel)}
@@ -58,7 +85,7 @@ kbd{display:inline-block;font:700 14px/1 Rubik,sans-serif;background:var(--creme
 #flach{position:fixed;inset:64px 0 60px;display:grid;place-items:center}
 #flach canvas{height:100%;max-width:100%;object-fit:contain;image-rendering:pixelated}
 
-@media(pointer:coarse){.pc{display:none}.tipp{display:block}}
+.finger .pc{display:none}.finger .tipp{display:block}
 @media(max-width:640px){#start{flex-direction:column;align-items:stretch;padding-top:20px}#oben{right:12px}#karten{grid-template-columns:minmax(0,1fr)}}
-@media(pointer:coarse){#hinweis{bottom:180px}}
+.finger #hinweis{bottom:180px}
 @media(prefers-reduced-motion:reduce){#meldung{transition:none}}

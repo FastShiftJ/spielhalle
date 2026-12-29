@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Spielhalle zum Durchlaufen</title>
-<meta name="claude:search" content="Begehbare 3D-Spielhalle im Browser mit zehn spielbaren Retro-Automaten. Man läuft in Ich-Perspektive über Teppich zwischen beleuchteten Automaten herum, stellt sich an einen und spielt: Mampfer (wie Pac-Man), Alien-Angriff (Space Invaders), Asteroiden, Mauerbrecher (Breakout), Blockfall (Tetris), Schlange (Snake), Ping 72 (Pong), Froschsprung (Frogger), Fassalarm (Donkey Kong), Turbopiste (OutRun). Mit Bestenliste und Musikbox. Arcade, Spielesammlung.">
+<meta name="claude:search" content="Begehbare 3D-Spielhalle im Browser mit elf spielbaren Retro-Automaten und Greifautomat. Man läuft in Ich-Perspektive herum und spielt: Mampfer (wie Pac-Man), Alien-Angriff (Space Invaders), Asteroiden, Mauerbrecher (Breakout), Blockfall (Tetris), Schlange (Snake), Ping 72 (Pong), Froschsprung (Frogger), Fassalarm (Donkey Kong), Turbopiste (OutRun). Dazu Flippertisch, Tickets, Preise zum Dekorieren, Erfolge, Bestenliste und Musikbox. Arcade.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Pacifico&family=Press+Start+2P&family=Rubik:wght@400;500;700&display=swap">
@@ -16,15 +16,18 @@
 
 <header id="oben">
   <button id="bListe" type="button">Automaten</button>
+  <button id="bTickets" type="button" aria-label="Tickets und Erfolge"><svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><path fill="#ffd23e" d="M0 0h22v5a3 3 0 0 0 0 6v5H0v-5a3 3 0 0 0 0-6z"/><path stroke="#24101a" stroke-width="1.6" stroke-dasharray="2 2" d="M14 1v14"/></svg><span>0</span></button>
+  <button id="bPause" type="button">Pause</button>
   <button id="bTon" type="button" aria-pressed="false">Ton aus</button>
   <button id="bRaus" type="button">Verlassen</button>
 </header>
 
 <section id="start">
   <div>
-    <h1>Zehn Automaten, freies Spiel</h1>
+    <h1>Elf Automaten, freies Spiel</h1>
     <p class="pc">Laufen mit <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder den Pfeiltasten, umsehen mit der Maus, spielen mit <kbd>E</kbd>.</p>
     <p class="tipp">Links ziehen zum Laufen, rechts ziehen zum Umsehen, Automaten antippen zum Spielen.</p>
+    <p id="heute"></p>
   </div>
   <button id="bStart" type="button" disabled>Licht geht an …</button>
 </section>
@@ -35,6 +38,7 @@
 
 <div id="stock" class="touch" hidden><i></i></div>
 <div id="kreuzpad" class="touch" hidden aria-label="Steuerkreuz"><b data-d="up"></b><b data-d="left"></b><b data-d="right"></b><b data-d="down"></b></div>
+<div id="hebel" class="touch" hidden><button id="hL" type="button">Links</button><button id="hR" type="button">Rechts</button></div>
 <div id="knoepfe" class="touch" hidden><button id="kB" type="button"></button><button id="kA" type="button"></button></div>
 
 <section id="liste" hidden aria-label="Alle Automaten">
@@ -42,11 +46,29 @@
   <div id="karten"></div>
 </section>
 
+<section id="laden" class="fenster" hidden aria-label="Ticket-Schalter">
+  <div class="kopf"><h2>Ticket-Schalter</h2><span id="ladenGeld" class="geld"></span><button id="bZu2" type="button">Schließen</button></div>
+  <p class="unter">Tickets bekommst du an jedem Automaten. Was du hier holst, gehört dir für immer und schmückt die Halle.</p>
+  <div id="waren"></div>
+</section>
+
+<section id="profil" class="fenster" hidden aria-label="Tickets und Erfolge">
+  <div class="kopf"><h2>Dein Stand</h2><span id="profilGeld" class="geld"></span><button id="bZu3" type="button">Schließen</button></div>
+  <div id="tagesbox"></div>
+  <h2 id="erfolgZahl"></h2>
+  <div id="erfolge"></div>
+  <p id="tiere" class="unter"></p>
+</section>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/profil.js"></script>
 <script src="js/spiele1.js"></script>
 <script src="js/spiele2.js"></script>
+<script src="js/flipper.js"></script>
+<script src="js/modelle.js"></script>
 <script src="js/halle.js"></script>
+<script src="js/greifer.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

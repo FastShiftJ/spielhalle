@@ -63,9 +63,9 @@
     ctl: [['Pfeile', 'Laufen']], touch: { dirs: 1 },
     icon(c, x, y, s) { face(c, x, y, s / 2, 0, .62); },
     icon2(c, x, y, s) { blob(c, x, y, s / 2, '#ff3b4e', -1, 0, 1); },
-    create({ sfx }) {
+    create({ sfx, ev }) {
       const g = { score: 0, lives: 3, over: false };
-      let dots, left, me, gh, t = 0, lvl = 0, scare = 0, combo, wait, dying = 0, fruit, pop = null, ch = 0;
+      let bonus = 10000, dots, left, me, gh, t = 0, lvl = 0, scare = 0, combo, wait, dying = 0, fruit, pop = null, ch = 0;
       const board = () => { lvl++; dots = MAP.map(r => [...r].map(x => x === '.' ? 1 : x === 'o' ? 2 : 0)); dots[8][0] = dots[8][18] = 0; left = dots.flat().filter(Boolean).length; place(); };
       const place = () => {
         me = { c: 9, r: 14, d: 1, p: 0, want: 1, stop: true, face: 1 }; scare = 0; fruit = null; wait = 90; dots[14][9] && (dots[14][9] = 0, left--);
@@ -74,7 +74,7 @@
       const pos = e => [(e.c + D[e.d][0] * e.p + .5) * T, (e.r + D[e.d][1] * e.p + .5) * T];
       const step = (e, sp, choose) => { e.p += sp; if (e.p >= 1) { e.p -= 1; e.c = (e.c + D[e.d][0] + C) % C; e.r += D[e.d][1]; choose(e); } };
       const target = e => {
-        if (t % 1500 < 320) return [[17, 1], [1, 1], [17, 17], [1, 17]][e.i];
+        if ((t + 200) % 1500 < 460) return [[17, 1], [1, 1], [17, 17], [1, 17]][e.i];
         const [dx, dy] = D[me.d];
         if (e.i === 1) return [me.c + dx * 4, me.r + dy * 4];
         if (e.i === 2) return [2 * me.c - gh[0].c, 2 * me.r - gh[0].r];
@@ -101,6 +101,7 @@
       board();
       g.tick = pad => {
         t++; if (pop && --pop.t <= 0) pop = null;
+        if (g.score >= bonus) { bonus += 10000; g.lives = Math.min(5, g.lives + 1); sfx('power'); }
         KEYS.forEach((k, i) => { if (pad.hit[k] || (pad[k] && !KEYS.some(o => pad.hit[o]))) me.want = i; });
         if (dying) { if (--dying === 0) { if (--g.lives <= 0) g.over = true; else place(); } return; }
         if (wait > 0) { wait--; return; }
@@ -113,10 +114,10 @@
         if (fruit && me.c === 9 && me.r === 10) { const v = 200 + lvl * 100; g.score += v; pop = { x: 9.5 * T, y: 10 * T, s: v, t: 60 }; fruit = null; sfx('coin'); }
         for (const e of gh) {
           if (e.st === 'wait') { if (--e.w <= 0) { e.st = 'leave'; steer(e); } continue; }
-          step(e, e.st === 'eyes' ? .22 : e.fear ? .05 : e.r === 8 && (e.c < 4 || e.c > 14) ? .055 : .083 + Math.min(lvl, 8) * .004, steer);
+          step(e, e.st === 'eyes' ? .22 : e.fear ? .05 : e.r === 8 && (e.c < 4 || e.c > 14) ? .05 : Math.min(.106, .071 + lvl * .0055), steer);
           const [x, y] = pos(e);
           if (e.st !== 'eyes' && Math.hypot(x - mx, y - my) < 8) {
-            if (e.fear) { e.st = 'eyes'; e.fear = false; g.score += combo; pop = { x, y, s: combo, t: 50 }; combo *= 2; sfx('coin'); }
+            if (e.fear) { e.st = 'eyes'; e.fear = false; g.score += combo; pop = { x, y, s: combo, t: 50 }; if (combo === 1600) ev('geister'); combo *= 2; sfx('coin'); }
             else { dying = 80; sfx('die'); return; }
           }
         }
@@ -134,10 +135,10 @@
       };
       g.bot = pad => {
         if (t % 5) return;
-        const danger = (x, y) => gh.some(e => !e.fear && e.st === 'roam' && Math.abs(e.c - x) + Math.abs(e.r - y) < 3);
+        const jagd = gh.filter(e => !e.fear && (e.st === 'roam' || e.st === 'leave')), danger = (x, y) => jagd.some(e => Math.abs(e.c - x) + Math.abs(e.r - y) < 3 || (Math.abs(e.c + D[e.d][0] * 2 - x) + Math.abs(e.r + D[e.d][1] * 2 - y) < 2));
         const m = bfs(me.c, me.r, (x, y) => danger(x, y)); let best = null, bd = 999;
         for (let r = 0; r < R; r++) for (let x = 0; x < C; x++) if (dots[r][x] && m[r][x] < bd && m[r][x] > 0) { bd = m[r][x]; best = [x, r]; }
-        let d = pick([0, 1, 2, 3]);
+        const flucht = i => { const x = me.c + D[i][0], y = me.r + D[i][1]; return wall(x, y) ? -9 : Math.min(...jagd.map(e => Math.hypot(e.c - x, e.r - y)), 20); }; let d = [0, 1, 2, 3].reduce((a, b) => flucht(b) > flucht(a) ? b : a);
         if (best) { let [x, y] = best; for (let n = 0; n < 200 && m[y][x] > 0; n++) for (let k = 0; k < 4; k++) { const nx = (x - D[k][0] + C) % C, ny = y - D[k][1]; if (m[ny]?.[nx] === m[y][x] - 1) { d = k; x = nx; y = ny; break; } } }
         KEYS.forEach((k, i) => pad.set(k, i === d));
       };
@@ -162,7 +163,7 @@
     col: { body: '#14213d', trim: '#5ff0c8', deep: '#0a1024', pop: '#ff5fa8' },
     ctl: [['← →', 'Bewegen'], ['Leertaste', 'Schießen']], touch: { dirs: 1, a: 'Feuer' },
     icon(c, x, y, s) { big(c, SP[1][0], x, y, s); }, icon2(c, x, y, s) { big(c, SP[2][0], x, y, s); },
-    create({ sfx }) {
+    create({ sfx, ev }) {
       const g = { score: 0, lives: 3, over: false }, fx = new Sparks();
       const stars = Array.from({ length: 40 }, () => [irnd(0, W), irnd(0, H), pick(['#345', '#567', '#89a'])]);
       let al, dir, f = 0, cd, t = 0, wave = 0, x = W / 2, shot = null, bombs = [], sh, ufo = null, dead = 0, beat = 0;
@@ -190,7 +191,7 @@
           shot.y -= 2.3;
           const hit = al.find(a => Math.abs(a.x - shot.x) < 7 && Math.abs(a.y - shot.y) < 6);
           if (hit) { al.splice(al.indexOf(hit), 1); g.score += [30, 20, 10][hit.k]; fx.burst(hit.x, hit.y, cols[hit.k]); sfx('hit'); shot = null; }
-          else if (ufo && Math.abs(ufo.x - shot.x) < 10 && shot.y < 24) { g.score += pick([50, 100, 150, 300]); fx.burst(ufo.x, 16, '#ff5340', 24); ufo = null; shot = null; sfx('coin'); }
+          else if (ufo && Math.abs(ufo.x - shot.x) < 10 && shot.y < 24) { g.score += pick([50, 100, 150, 300]); fx.burst(ufo.x, 16, '#ff5340', 24); ufo = null; shot = null; sfx('coin'); ev('ufo'); }
           else if (shot.y < 4 || bite(shot.x, shot.y, 4)) shot = null;
         }
         if (!al.length) { sfx('level'); g.score += 100; next(); return; }
@@ -233,7 +234,7 @@
     ctl: [['← →', 'Drehen'], ['↑', 'Schub'], ['Leertaste', 'Schießen'], ['X', 'Hypersprung']], touch: { dirs: 1, a: 'Feuer', b: 'Sprung' },
     icon(c, x, y, s) { c.save(); c.lineJoin = 'round'; c.lineWidth = s * .07; c.strokeStyle = '#fff'; path(c, FIX, x, y, s * .45, 0); c.fillStyle = '#4a5268'; c.fill(); c.stroke(); c.restore(); },
     icon2(c, x, y, s) { c.save(); c.lineJoin = 'round'; c.lineWidth = s * .08; c.strokeStyle = '#fff'; c.fillStyle = '#ff5340'; path(c, SHIP, x, y, s * .5, -Math.PI / 4); c.fill(); c.stroke(); c.restore(); },
-    create({ sfx }) {
+    create({ sfx, ev }) {
       const g = { score: 0, lives: 3, over: false }, fx = new Sparks();
       let rocks = [], shots = [], s, t = 0, wave = 0, dead = 0, ufo = null, bonus = 5000;
       const wrap = o => { o.x = (o.x + W) % W; o.y = (o.y + H) % H; };
@@ -255,7 +256,7 @@
         }
         shots = shots.filter(b => b.t > 0);
         if (g.score >= bonus) { bonus += 5000; g.lives++; sfx('power'); }
-        if (!rocks.length) { sfx('level'); next(); }
+        if (!rocks.length) { sfx('level'); next(); if (wave === 3) ev('welle'); }
         if (!ufo && t % 1300 === 1100) ufo = { x: 0, y: rnd(30, H - 30), v: rnd(.7, 1.1), p: rnd(0, 9) };
         if (ufo) { ufo.x += ufo.v; ufo.y += Math.sin(t * .03 + ufo.p) * .6; if (t % 75 === 0 && !dead) { const a = Math.atan2(s.y - ufo.y, s.x - ufo.x) + rnd(-.3, .3); shots.push({ x: ufo.x, y: ufo.y, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8, t: 90, foe: 1 }); sfx('blip', 300); } if (ufo.x > W) ufo = null; }
         if (dead) { if (--dead === 0) { if (--g.lives <= 0) g.over = true; else spawn(); } return; }
@@ -295,7 +296,7 @@
     ctl: [['← → oder Maus', 'Schläger'], ['Leertaste', 'Ball abschießen']], touch: { dirs: 1, a: 'Start' },
     icon(c, x, y, s) { const w = s * .46, h = s * .24; [[-.5, -.42, 0], [0, -.42, 2], [-.25, -.13, 3], [.25, -.13, 4], [-.5, .16, 5], [0, .16, 7]].forEach(([a, b, k]) => brick(c, x + a * s * .98, y + b * s, w * (a === .25 ? .5 : 1), h, ROWC[k])); },
     icon2(c, x, y, s) { c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, s * .28, 0, TAU); c.fill(); c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.arc(x + s * .05, y + s * .06, s * .2, 0, TAU); c.fill(); },
-    create({ sfx }) {
+    create({ sfx, ev }) {
       const g = { score: 0, lives: 3, over: false }, fx = new Sparks();
       let br, left, px = W / 2, pw = 36, balls, items = [], lvl = 0, t = 0, wide = 0, streak = 0;
       const serve = () => { balls = [{ x: px, y: H - 20, vx: 0, vy: 0, stuck: 1 }]; items = []; wide = 0; streak = 0; };
@@ -313,7 +314,7 @@
         if (pad.ptr?.moved) px = pad.ptr.x; px = clamp(px + (pad.right - pad.left) * 3.1, 4 + pw / 2, W - 4 - pw / 2);
         for (const b of balls) {
           if (b.stuck) { b.x = px; b.y = H - 21; if (pad.hit.a || ++b.stuck > 300) { const a = rnd(-.5, .5); b.stuck = 0; b.vx = Math.sin(a); b.vy = -Math.cos(a); sfx('blip', 500); } continue; }
-          const v = speed() / 2;
+          const v = speed() / 2; if (Math.abs(b.vy) < .3) { b.vy = b.vy < 0 ? -.3 : .3; b.vx = Math.sign(b.vx || 1) * .954; }
           for (let k = 0; k < 2; k++) {
             b.x += b.vx * v; if (hit(b.x + Math.sign(b.vx) * 2.5, b.y)) { b.vx *= -1; b.x += b.vx * v; }
             b.y += b.vy * v; if (hit(b.x, b.y + Math.sign(b.vy) * 2.5)) { b.vy *= -1; b.y += b.vy * v; }
@@ -323,7 +324,7 @@
         }
         balls = balls.filter(b => b.y < H + 6);
         items = items.filter(i => { i.y += 1; if (i.y > H - 20 && i.y < H - 8 && Math.abs(i.x - px) < pw / 2 + 6) { sfx('power'); g.score += 50; if (i.k === 'W') wide = 900; else if (i.k === 'L') g.lives = Math.min(5, g.lives + 1); else { const b = balls.find(b => !b.stuck); if (b) for (const d of [-.45, .45]) { const a = Math.atan2(b.vy, b.vx) + d; balls.push({ x: b.x, y: b.y, vx: Math.cos(a), vy: Math.sin(a) }); } } return false; } return i.y < H; });
-        if (!left) { g.score += 300; sfx('level'); next(); return; }
+        if (!left) { g.score += 300; sfx('level'); ev('mauer'); next(); return; }
         if (!balls.length) { sfx('die'); if (--g.lives <= 0) g.over = true; else serve(); }
       };
       g.draw = c => {
@@ -355,17 +356,17 @@
     col: { body: '#1f7ae0', trim: '#ffd23e', deep: '#0d1b3d', pop: '#ff4f5e' },
     ctl: [['← →', 'Schieben'], ['↑', 'Drehen'], ['↓', 'Schneller'], ['Leertaste', 'Fallen lassen'], ['X', 'Zurücklegen']], touch: { dirs: 1, a: 'Fallen', b: 'Halten' },
     icon(c, x, y, s) { shape(c, P[2], x - s * .48, y - s * .32, s * .32); }, icon2(c, x, y, s) { shape(c, P[4], x - s * .48, y - s * .32, s * .32); },
-    create({ sfx, demo }) {
+    create({ sfx, ev }) {
       const g = { score: 0, lives: 0, over: false };
-      let b = Array.from({ length: 20 }, () => Array(10).fill(0)), bag = [], q = [], m, x, y, k, t = 0, fall = 0, lock = 0, das = 0, lines = 0, lvl = 1, clr = null, hold = null, held = false, plan = null;
+      let b = Array.from({ length: 20 }, () => Array(10).fill(0)), bag = [], q = [], m, x, y, k, t = 0, fall = 0, lock = 0, das = 0, still = 0, lines = 0, lvl = 1, clr = null, hold = null, held = false, plan = null;
       const draw7 = () => { if (!bag.length) bag = [0, 1, 2, 3, 4, 5, 6].sort(() => Math.random() - .5); return bag.pop(); };
       const ok = (M, X, Y, B = b) => M.every((r, j) => r.every((v, i) => !v || (X + i >= 0 && X + i < 10 && Y + j < 20 && (Y + j < 0 || !B[Y + j][X + i]))));
-      const spawn = n => { while (q.length < 4) q.push(draw7()); k = n ?? q.shift(); while (q.length < 3) q.push(draw7()); m = P[k].m; x = k === 1 ? 4 : 3; y = k === 0 ? -1 : 0; lock = fall = 0; plan = null; if (!ok(m, x, y)) { y--; if (!ok(m, x, y)) g.over = true; } };
+      const spawn = n => { while (q.length < 4) q.push(draw7()); k = n ?? q.shift(); while (q.length < 3) q.push(draw7()); m = P[k].m; x = k === 1 ? 4 : 3; y = k === 0 ? -1 : 0; lock = fall = still = 0; plan = null; if (!ok(m, x, y)) { y--; if (!ok(m, x, y)) g.over = true; } };
       const turn = () => { const r = rot(m); for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0]]) if (ok(r, x + dx, y + dy)) { m = r; x += dx; y += dy; lock = 0; sfx('blip', 520); return; } };
       const settle = () => {
         m.forEach((r, j) => r.forEach((v, i) => { if (v && y + j >= 0) b[y + j][x + i] = P[k].c; })); sfx('drop'); held = false;
         const f = b.map((r, i) => r.every(Boolean) ? i : -1).filter(i => i >= 0);
-        if (f.length) { clr = { f, t: 22 }; g.score += [0, 100, 300, 500, 800][f.length] * lvl; lines += f.length; sfx(f.length > 3 ? 'level' : 'power'); lvl = 1 + Math.floor(lines / 10); m = null; } else spawn();
+        if (f.length) { clr = { f, t: 22 }; g.score += [0, 100, 300, 500, 800][f.length] * lvl; lines += f.length; sfx(f.length > 3 ? 'level' : 'power'); if (f.length > 3) ev('vierer'); lvl = 1 + Math.floor(lines / 10); m = null; } else spawn();
       };
       spawn();
       g.tick = pad => {
@@ -377,7 +378,7 @@
         if (pad.hit.b && !held) { held = true; const o = hold; hold = k; spawn(o ?? undefined); sfx('jump'); return; }
         if (pad.hit.a) { while (ok(m, x, y + 1)) { y++; g.score += 2; } settle(); return; }
         const sp = pad.down ? 3 : Math.max(3, 46 - (lvl - 1) * 4.5);
-        if (!ok(m, x, y + 1)) { if (++lock > 28) settle(); }
+        if (!ok(m, x, y + 1)) { still++; if (++lock > 28 || still > 240) settle(); }
         else if (++fall >= sp) { fall = 0; y++; if (pad.down) g.score++; }
       };
       g.draw = c => {

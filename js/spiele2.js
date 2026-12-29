@@ -11,10 +11,10 @@
     ctl: [['Pfeile', 'Lenken']], touch: { dirs: 1 },
     icon(c, x, y, s) { c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; for (const [w, col] of [[.26, '#173a1c'], [.19, '#ffe14d']]) { c.lineWidth = s * w; c.strokeStyle = col; c.beginPath(); c.moveTo(x - s * .4, y + s * .34); c.bezierCurveTo(x + s * .6, y + s * .45, x - s * .6, y - s * .1, x + s * .28, y - s * .3); c.stroke(); } c.fillStyle = '#173a1c'; c.beginPath(); c.arc(x + s * .27, y - s * .33, s * .04, 0, TAU); c.fill(); c.restore(); },
     icon2(c, x, y, s) { apple(c, x, y, s * .42); },
-    create({ sfx }) {
+    create({ sfx, ev }) {
       const g = { score: 0, lives: 0, over: false }, fx = new Sparks();
       let s = [[9, 12], [8, 12], [7, 12], [6, 12]], d = 3, q = [], grow = 0, t = 0, p = 0, food, gold = null, dead = 0, n = 0;
-      const free = () => { let a; do a = [irnd(0, N - 1), irnd(0, N - 1)]; while (s.some(b => b[0] === a[0] && b[1] === a[1]) || (food && food[0] === a[0] && food[1] === a[1])); return a; };
+      const free = () => { let a, n = 0; do a = [irnd(0, N - 1), irnd(0, N - 1)]; while (++n < 4000 && s.some(b => b[0] === a[0] && b[1] === a[1]) || (n < 4000 && food && food[0] === a[0] && food[1] === a[1])); return a; };
       const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
       const bad = (x, y) => x < 0 || y < 0 || x >= N || y >= N || s.slice(0, grow ? undefined : -1).some(b => b[0] === x && b[1] === y);
       food = free();
@@ -29,7 +29,7 @@
         s.unshift(h);
         if (same(h, food)) { n++; grow += 2; g.score += 10 + n; sfx('chomp', n % 2); fx.burst(h[0] * T + 6, h[1] * T + 6, '#ff4338'); food = free(); if (n % 5 === 0) gold = { at: free(), t: 420 }; }
         if (gold && same(h, gold.at)) { g.score += 50 + Math.round(gold.t / 5); gold = null; sfx('coin'); }
-        if (grow) grow--; else s.pop();
+        if (grow) grow--; else s.pop(); if (s.length === 30) ev('lang');
       };
       g.draw = c => {
         for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { c.fillStyle = (x + y) % 2 ? '#1d4a24' : '#205229'; c.fillRect(x * T, y * T, T, T); }
@@ -61,7 +61,7 @@
     ctl: [['↑ ↓ oder Maus', 'Schläger']], touch: { dirs: 1 },
     icon(c, x, y, s) { c.fillStyle = '#fff4dc'; c.fillRect(x - s * .42, y - s * .4, s * .12, s * .5); c.fillRect(x + s * .3, y - s * .1, s * .12, s * .5); c.fillRect(x - s * .04, y - s * .12, s * .14, s * .14); },
     icon2(c, x, y, s) { c.fillStyle = '#e8502a'; c.fillRect(x - s * .22, y - s * .22, s * .44, s * .44); },
-    create({ sfx }) {
+    create({ sfx, ev }) {
       const g = { score: 0, lives: 0, over: false }, PH = 34;
       let y = H / 2, cy = H / 2, b, wait, t = 0, me = 0, cpu = 0, ral = 0, aim = 0, flash = 0, trail = [];
       const serve = dir => { b = { x: W / 2, y: rnd(50, H - 50), vx: dir * 1.9, vy: rnd(-1, 1) }; wait = 60; ral = 0; trail = []; };
@@ -79,7 +79,7 @@
           const bat = (px, py, dir) => { if (Math.abs(b.x - px) < 6 && Math.abs(b.y - py) < PH / 2 + 4 && b.vx * dir < 0) { ral++; const v = Math.min(5.4, 2.3 + ral * .13), a = (b.y - py) / (PH / 2) * .85; b.vx = Math.cos(a) * v * dir; b.vy = Math.sin(a) * v; sfx('blip', 460); aim = rnd(-19, 19); return true; } };
           if (bat(16, y, 1)) g.score += 10; bat(W - 16, cy, -1);
         }
-        if (b.x > W + 6) { me++; g.score += 100; flash = 40; sfx('coin'); serve(-1); }
+        if (b.x > W + 6) { me++; if (me === 3 && !cpu) ev('zunull'); g.score += 100; flash = 40; sfx('coin'); serve(-1); }
         if (b.x < -6) { cpu++; sfx('hit'); if (cpu >= 5) g.over = true; serve(1); }
       };
       g.draw = c => {
@@ -111,7 +111,7 @@
     col: { body: '#1b8f8a', trim: '#b9f04a', deep: '#0c3a4a', pop: '#ff6fb1' },
     ctl: [['Pfeile', 'Hüpfen']], touch: { dirs: 1 },
     icon(c, x, y, s) { big(c, FROG, x, y, s); }, icon2(c, x, y, s) { big(c, LANES[7].s, x, y, s); },
-    create({ sfx }) {
+    create({ sfx, ev }) {
       const g = { score: 0, lives: 4, over: false };
       let t = 0, f, best, time, home = [0, 0, 0, 0, 0], lvl = 1, dead = null, fly = -1, msg = null;
       const spawn = () => { f = { x: W / 2, r: 12, hop: 0, ox: W / 2, or: 12, a: 0 }; best = 12; time = 1800; };
@@ -138,7 +138,7 @@
         if (f.r === 0 && f.hop < 2) {
           const h = HOME.findIndex(x => Math.abs(x - f.x) < 12); if (h < 0 || home[h]) return kill('wasser');
           home[h] = 1; let v = 50 + Math.floor(time / 30) * 2; if (h === fly) { v += 200; fly = -1; } g.score += v; msg = { x: HOME[h], s: '+' + v, t: 60 }; sfx('power');
-          if (home.every(Boolean)) { home = [0, 0, 0, 0, 0]; g.score += 1000; lvl++; sfx('level'); } spawn(); return;
+          if (home.every(Boolean)) { home = [0, 0, 0, 0, 0]; g.score += 1000; lvl++; sfx('level'); ev('heim'); } spawn(); return;
         }
         if (l && l.r > 6 && f.hop < 5 && on(f.r, f.x, 0, 4) >= 0) kill('auto');
       };
@@ -190,7 +190,7 @@
     col: { body: '#b3202a', trim: '#ff9a3d', deep: '#2a1030', pop: '#35d6e8' },
     ctl: [['← →', 'Laufen'], ['↑ ↓', 'Klettern'], ['Leertaste', 'Springen']], touch: { dirs: 1, a: 'Sprung' },
     icon(c, x, y, s) { big(c, BEAR, x, y, s); }, icon2(c, x, y, s) { barrel(c, x, y, s * .42, .5); },
-    create({ sfx }) {
+    create({ sfx, ev }) {
       const g = { score: 0, lives: 3, over: false }, fx = new Sparks();
       let t = 0, h, bar, lvl = 0, bonus, dead = 0, win = 0, ham, msg = null, cd, thr = 0;
       const spawn = () => { h = { x: 24, y: 235, p: 0, m: 'g', vx: 0, vy: 0, f: 0, ham: 0, st: 0 }; bar = []; cd = 60; ham = [[60, 3], [170, 1]].map(([x, p]) => ({ x, p, on: 1 })); bonus = 5000; };
@@ -226,7 +226,7 @@
           else if (h.m === 'g' && pad.hit.a && !h.ham) { h.m = 'j'; h.vy = -2.15; h.vx = dx * 1.15; h.did = new Set(); sfx('jump'); }
         } else if (h.m === 'c') {
           const v = (pad.down - pad.up) * .85; h.y += v; if (v) h.st++; const top = yAt(h.l[0] + 1, h.x), bot = yAt(h.l[0], h.x);
-          if (h.y <= top) { h.m = 'g'; h.p = h.l[0] + 1; h.y = top; h.st = 0; if (h.p === 6) { win = 130; pop(h.x, h.y - 24, 1000 + bonus); sfx('level'); } } else if (h.y >= bot) { h.m = 'g'; h.p = h.l[0]; h.y = bot; h.st = 0; }
+          if (h.y <= top) { h.m = 'g'; h.p = h.l[0] + 1; h.y = top; h.st = 0; if (h.p === 6) { win = 130; pop(h.x, h.y - 24, 1000 + bonus); sfx('level'); ev('katze'); } } else if (h.y >= bot) { h.m = 'g'; h.p = h.l[0]; h.y = bot; h.st = 0; }
         } else {
           const oy = h.y; h.vy += .125; h.y += h.vy; h.x = clamp(h.x + h.vx, 5, W - 5);
           if (h.vy > 0) for (let i = 0; i < PL.length; i++) { const P = PL[i], y = yAt(i, h.x); if (h.x >= P[0] - 3 && h.x <= P[2] + 3 && oy <= y + 2.5 && h.y >= y) { h.m = 'g'; h.p = i; h.y = y; break; } }
@@ -294,7 +294,7 @@
     col: { body: '#ff6a3a', trim: '#ffd98a', deep: '#2b2a6b', pop: '#c04a7a' },
     ctl: [['← →', 'Lenken'], ['↑ / Leertaste', 'Gas'], ['↓', 'Bremse']], touch: { dirs: 1, a: 'Gas', b: 'Bremse' },
     icon(c, x, y, s) { big(c, ME, x, y, s); }, icon2(c, x, y, s) { big(c, PALM, x, y, s); },
-    create({ sfx }) {
+    create({ sfx, ev }) {
       const g = { score: 0, lives: 0, over: false }, road = [];
       const add = (n, cu, hi) => { const y0 = road.length ? road[road.length - 1].y : 0; for (let i = 0; i < n; i++) { const k = i / n, e = Math.sin(k * Math.PI); road.push({ c: cu * Math.min(1, e * 1.6), y: y0 + hi * (1 - Math.cos(k * Math.PI)) / 2, o: [] }); } };
       add(60, 0, 0); let cl = 0;
@@ -312,7 +312,7 @@
         const s = at(z + PZ), r = v / MAX, gas = pad.up || pad.a, br = pad.down || pad.b;
         v += gas ? .75 * (1.12 - r) : -.35; if (br) v -= 1.9; if (Math.abs(x) > 1.05 && v > 38) v -= 2.4; v = clamp(v, 0, MAX);
         const st = pad.right - pad.left; tilt = lerp(tilt, st, .2); x = clamp(x + st * .036 * Math.min(1, r * 1.8) - s.c * .0062 * r * r, -2.1, 2.1); if (Math.abs(s.c) > 3 && st && r > .85 && t % 16 === 0) sfx('skid');
-        const old = Math.floor((z + PZ) / SEG) % L; z += v; sky += s.c * r * .35; if (z >= LEN) { z -= LEN; laps++; }
+        const old = Math.floor((z + PZ) / SEG) % L; z += v; sky += s.c * r * .35; if (z >= LEN) { z -= LEN; laps++; if (laps === 1) ev('runde'); }
         const now = Math.floor((z + PZ) / SEG) % L;
         for (const c of CP) if ((now - old + L) % L < 5 && old !== now && (c - old + L) % L > 0 && (c - old + L) % L <= (now - old + L) % L) { const add = Math.max(9, 16 - laps * 2); time += add * 60; g.score += 500; msg = { s: '+' + add + ' SEKUNDEN', t: 100 }; sfx('level'); }
         dist += v; if (dist > 400) { g.score += Math.floor(dist / 400); dist %= 400; }

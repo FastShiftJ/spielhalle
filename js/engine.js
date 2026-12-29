@@ -15,7 +15,7 @@ const store = {
 
 /* ---------- Ton ---------- */
 const Snd = {
-  ctx: null, muted: store.get('muted', false),
+  ctx: null, bus: null, muted: store.get('muted', false),
   init() {
     if (this.ctx) { this.ctx.resume?.().catch?.(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -32,8 +32,20 @@ const Snd = {
       const n = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate), d = n.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.nbuf = n;
+      /* kurzer Raumhall für alles, was in der Halle klingt */
+      const ir = this.ctx.createBuffer(2, this.ctx.sampleRate * .7, this.ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / q.length) ** 3.2; }
+      this.hall = this.ctx.createConvolver(); this.hall.buffer = ir; const wet = this.ctx.createGain(); wet.gain.value = .22; this.hall.connect(wet); wet.connect(this.master);
+      this.room.connect(this.hall);
+      this.surr = this.ctx.createOscillator(); this.surr.type = 'sawtooth'; this.surr.frequency.value = 50; const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 110; this.brumm = this.ctx.createGain(); this.brumm.gain.value = 0; this.surr.connect(lp); lp.connect(this.brumm); this.brumm.connect(this.master); this.surr.start();
     } catch { this.ctx = null; }
   },
+  /* Ein Kanal pro Automat: leiser mit Abstand, links oder rechts geortet */
+  kanal() {
+    if (!this.ctx) return null; const g = this.ctx.createGain(), f = this.ctx.createBiquadFilter(), p = this.ctx.createStereoPanner?.(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 1500;
+    g.connect(f); if (p) { f.connect(p); p.connect(this.master); p.connect(this.hall); } else f.connect(this.master); return { g, p };
+  },
+  ruhe(still) { if (!this.ctx) return; try { still ? this.ctx.suspend() : this.ctx.resume(); } catch { /* egal */ } },
   setMuted(m) { this.muted = m; store.set('muted', m); if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : .7, this.ctx.currentTime, .03); },
   tone(f, d, { type = 'square', v = .12, to = 0, at = 0, out } = {}) {
     if (!this.ctx) return;
@@ -42,7 +54,7 @@ const Snd = {
     if (to) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + .005);
     g.gain.setValueAtTime(v, t + d * .5); g.gain.exponentialRampToValueAtTime(.0008, t + d);
-    o.connect(g); g.connect(out || this.master); o.start(t); o.stop(t + d + .02);
+    o.connect(g); g.connect(out || this.bus || this.master); o.start(t); o.stop(t + d + .02);
   },
   noise(d, { v = .2, f = 1200, to = 0, at = 0, type = 'lowpass', out } = {}) {
     if (!this.ctx) return;
@@ -50,7 +62,7 @@ const Snd = {
     s.buffer = this.nbuf; s.loop = true; q.type = type; q.frequency.setValueAtTime(f, t);
     if (to) q.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + d);
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d);
-    s.connect(q); q.connect(g); g.connect(out || this.master); s.start(t, Math.random() * .5); s.stop(t + d + .02);
+    s.connect(q); q.connect(g); g.connect(out || this.bus || this.master); s.start(t, Math.random() * .5); s.stop(t + d + .02);
   }
 };
 
@@ -73,6 +85,11 @@ const SFX = {
   thrust: () => Snd.noise(.09, { v: .09, f: 420 }),
   engine: s => Snd.tone(50 + s * 130, .1, { type: 'sawtooth', v: .035 }),
   skid: () => Snd.noise(.25, { v: .12, f: 2400, to: 900, type: 'bandpass' }),
+  bump: () => { Snd.tone(620, .09, { v: .13, to: 240 }); Snd.noise(.04, { v: .12, f: 3200 }); },
+  flip: () => Snd.noise(.045, { v: .2, f: 900 }),
+  target: () => { Snd.tone(1175, .06, { v: .09 }); Snd.tone(1568, .1, { v: .08, at: .05 }); },
+  motor: () => Snd.tone(74, .1, { type: 'sawtooth', v: .05, to: 82 }),
+  tickets: n => { for (let i = 0; i < Math.min(12, n); i++) Snd.noise(.025, { v: .13, f: 2600, type: 'bandpass', at: .1 + i * .06 }); },
   clunk: () => { Snd.noise(.08, { v: .3, f: 700 }); Snd.noise(.14, { v: .35, f: 350, at: .22 }); Snd.tone(90, .12, { v: .16, at: .22 }); }
 };
 
@@ -157,13 +174,23 @@ class Machine {
     this.cv.width = def.W * this.S; this.cv.height = (def.H + BAR) * this.S;
     this.ctx = this.cv.getContext('2d'); this.ctx.imageSmoothingEnabled = false;
     this.pad = new Pad(); this.botPad = new Pad();
-    const saved = store.get('hi.' + def.id, null);
-    this.scores = Array.isArray(saved) && saved.length ? saved : [1, .7, .45, .25, .1].map((k, j) => ({ n: HOUSE[(i * 3 + j) % 8], s: Math.round(def.seed * k / 10) * 10 }));
+    const saved = store.get('hi.' + def.id, null), gut = Array.isArray(saved) ? saved.filter(e => e && typeof e.n === 'string' && Number.isFinite(e.s)).slice(0, 5) : [];
+    this.scores = gut.length ? gut : [1, .7, .45, .25, .1].map((k, j) => ({ n: HOUSE[(i * 3 + j) % 8], s: Math.round(def.seed * k / 10) * 10 }));
     this.owed = 0; this.t = irnd(0, 500); this.paused = false; this.onScore = null;
     this.attract();
   }
   attract() { this.mode = 'attract'; this.make(true); }
-  make(demo) { this.game = this.def.create({ demo, sfx: demo ? () => {} : (n, ...a) => SFX[n]?.(...a) }); }
+  make(demo) {
+    this.paid = false; this.won = 0;
+    this.game = this.def.create({ demo, ev: demo ? () => {} : n => Profil.erfolg(n), sfx: demo ? (n, ...a) => this.summen(n, a) : (n, ...a) => SFX[n]?.(...a) });
+  }
+  /* Vorführung: leise in den Raum hinein, nur wenn man in der Nähe steht */
+  summen(n, a) {
+    if (!this.nah || !this.kanal || Snd.muted || performance.now() - (this.letzt || 0) < 130) return; this.letzt = performance.now();
+    Snd.bus = this.kanal.g; try { SFX[n]?.(...a); } finally { Snd.bus = null; }
+  }
+  /* Tickets genau einmal pro Spiel */
+  abrechnen() { if (this.paid) return; this.paid = true; this.rank = this.game.score > 0 ? this.scores.findIndex(e => this.game.score > e.s) : -1; this.won = Profil.abrechnen(this.def, this.game.score, this.rank); if (this.won) SFX.tickets(this.won); }
   start() { this.mode = 'play'; this.t = 0; this.paused = false; this.pad.clear(); this.make(false); SFX.start(); }
   tick() {
     this.t++;
@@ -176,13 +203,12 @@ class Machine {
     if (this.mode === 'play') {
       g.tick(p);
       if (g.over) {
-        this.t = 0; this.rank = this.scores.findIndex(e => g.score > e.s);
-        this.mode = 'over'; SFX.over();
+        this.t = 0; this.mode = 'over'; SFX.over(); this.abrechnen();
       }
     } else if (this.mode === 'over') {
       if (this.t > 110) {
         this.t = 0;
-        if (this.rank >= 0) { this.mode = 'name'; this.name = [...store.get('name', 'AAA')]; this.cur = 0; SFX.level(); } else this.mode = 'table';
+        if (this.rank >= 0) { this.mode = 'name'; this.name = this.kuerzel(); this.cur = 0; SFX.level(); } else this.mode = 'table';
       }
     } else if (this.mode === 'name') {
       const rep = k => p.hit[k] || (p[k] && this.t % 7 === 0 && (this.hold = (this.hold || 0) + 1) > 3);
@@ -196,6 +222,7 @@ class Machine {
     } else if (this.mode === 'table' && p.hit.a && this.t > 20) { SFX.coin(); this.start(); }
     p.end();
   }
+  kuerzel() { const n = store.get('name', 'AAA'); return [...(typeof n === 'string' ? n : 'AAA').padEnd(3, 'A')].slice(0, 3); }
   saveScore() {
     if (this.mode !== 'name') return;
     const n = this.name.join('');
@@ -203,7 +230,10 @@ class Machine {
     store.set('name', n); store.set('hi.' + this.def.id, this.scores);
     this.mode = 'table'; this.t = 0; SFX.coin(); this.onScore?.();
   }
-  leave() { this.saveScore(); this.pad.clear(); this.paused = false; this.t = 0; this.attract(); }
+  /* Weggehen darf nichts kosten: Punkte zählen, ein Rekord wird mit dem letzten Kürzel eingetragen */
+  leave() {
+    if (this.mode === 'play' || this.mode === 'over') { this.abrechnen(); if (this.rank >= 0) { this.mode = 'name'; this.name = this.kuerzel(); this.gerettet = this.rank + 1; } }
+    this.saveScore(); this.pad.clear(); this.paused = false; this.t = 0; this.attract(); }
   draw() {
     const { ctx: c, def: d, game: g, S } = this, W = d.W, H = d.H, m = this.mode, blink = this.t % 50 < 32;
     c.setTransform(S, 0, 0, S, 0, 0);
@@ -220,7 +250,7 @@ class Machine {
       box(16, H + BAR - 14);
       if (blink) txt(c, 'MÜNZE EINWERFEN', W / 2, H + BAR - 18, '#fff', 'center');
     }
-    if (m === 'over') { box(44); txt(c, 'GAME OVER', W / 2, mid - 7, '#ff5340', 'center', 16); }
+    if (m === 'over') { box(56); txt(c, 'GAME OVER', W / 2, mid - 17, '#ff5340', 'center', 16); if (this.won) txt(c, '+' + this.won + ' TICKETS', W / 2, mid + 9, '#ffd23e', 'center'); }
     if (m === 'name') {
       box(112); txt(c, 'NEUER REKORD', W / 2, mid - 46, d.col.trim, 'center'); txt(c, 'PLATZ ' + (this.rank + 1) + ': ' + g.score, W / 2, mid - 30, '#fff', 'center');
       this.name.forEach((ch, i) => { const x = W / 2 + (i - 1) * 30; txt(c, ch, x, mid - 6, i === this.cur ? '#ffd23e' : '#fff', 'center', 24); if (i === this.cur && blink) { c.fillStyle = '#ffd23e'; c.fillRect(x - 12, mid + 22, 24, 3); } });
