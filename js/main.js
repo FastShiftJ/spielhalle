@@ -61,7 +61,7 @@
     if (!auf('liste')) return; $('bZu').hidden = !hall; const tag = Profil.tagesspiel().id;
     $('karten').replaceChildren(...[...machines, ...(hall ? [greifer] : [])].map(m => {
       const d = m.def, b = knopf('', () => play(m), 'k-' + d.id); b.style.background = d.col.deep; b.style.boxShadow = `inset 0 -5px 0 ${d.col.trim}`;
-      const n = el('strong', d.title); n.style.color = d.col.trim; b.append(bild((c, w) => d.icon(c, w / 2, w / 2, w * .78)), n, el('span', d.id === tag ? 'Heute doppelte Tickets' : (d.id === 'flipper' || m === greifer ? d.like : 'wie ' + d.like)), el('span', m === greifer ? (m.frei ? 'Erster Griff heute gratis' : '4 Tickets pro Griff') : `Rekord ${m.scores[0].s.toLocaleString('de-DE')} (${m.scores[0].n})`)); if (d.id === tag) b.className = 'heute'; return b;
+      const n = el('strong', d.title); n.style.color = d.col.trim; b.append(bild((c, w) => d.icon(c, w / 2, w / 2, w * .78)), n, el('span', d.id === tag ? 'Heute doppelte Tickets' : d.like), el('span', m === greifer ? (m.frei ? 'Erster Griff heute gratis' : '4 Tickets pro Griff') : `Rekord ${m.scores[0].s.toLocaleString('de-DE')} (${m.scores[0].n})`)); if (d.id === tag) b.className = 'heute'; return b;
     }));
   }
   /* Ticket-Schalter: kaufen, aufstellen, wegräumen */
@@ -191,7 +191,7 @@
     const jd = Math.hypot(me.x - 4.2, me.z - 4.75); Juke.level = act ? .045 : mode === 'titel' ? 0 : .5 / (1 + jd * .42);
     if (menuOpen) return; renderer.render(scene, cam);
     /* bei schwachen Geräten Auflösung senken */
-    if (frame > 60 && raw < .3) { slow = slow * .97 + raw * .03; if (slow > .03 && ratio > .7) { ratio = ratio > 1 ? 1 : .7; slow = .016; resize(); } }
+    if (frame > 60 && raw < .3) { slow = slow * .97 + raw * .03; if (slow > .03 && ratio > .7) { ratio = ratio > 1 ? 1 : .7; slow = .016; resize(); renderer.render(scene, cam); /* sonst blitzt es schwarz */ } }
   }
 
   /* Automaten in der Nähe leise hören, von der richtigen Seite; dazu ein Hauch Netzbrummen */

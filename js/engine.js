@@ -81,7 +81,6 @@ const SFX = {
   start: () => seq([262, 330, 392, 523, 392, 523, 659], .075, { v: .1 }),
   over: () => seq([392, 370, 349, 330, 0, 262, 0, 196], .12, { type: 'triangle', v: .2 }),
   drop: () => { Snd.noise(.06, { v: .2, f: 500 }); Snd.tone(110, .07, { v: .1, to: 60 }); },
-  march: n => Snd.tone([98, 87, 78, 73][n], .09, { v: .16 }),
   thrust: () => Snd.noise(.09, { v: .09, f: 420 }),
   engine: s => Snd.tone(50 + s * 130, .1, { type: 'sawtooth', v: .035 }),
   skid: () => Snd.noise(.25, { v: .12, f: 2400, to: 900, type: 'bandpass' }),
